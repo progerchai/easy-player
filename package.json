@@ -7,8 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "electron:dev": "concurrently \"vite --port 5173\" \"sleep 3 && electron .\"",
-    "electron:build": "vite build && electron-builder --mac --arm64"
+    "electron:dev": "concurrently -k \"vite --port 5173 --strictPort\" \"sleep 3 && electron .\"",
+    "electron:build": "vite build && node scripts/package-mac.mjs",
+    "test": "node --test"
   },
   "keywords": [
     "electron",
@@ -21,14 +22,13 @@
   "devDependencies": {
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
-    "@vitejs/plugin-react": "^4.2.1",
-    "concurrently": "^8.2.2",
-    "electron": "^28.0.0",
-    "electron-builder": "^24.9.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "45.8.2",
     "sass": "^1.69.5",
     "typescript": "^5.3.3",
-    "vite": "^5.0.8",
-    "wait-on": "^7.2.0"
+    "vite": "^8.4.5",
+    "@electron/packager": "^20.3.1"
   },
   "dependencies": {
     "antd": "^5.12.5",
@@ -37,36 +37,8 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
-  "build": {
-    "appId": "com.easyplayer.app",
-    "productName": "EasyPlayer",
-    "directories": {
-      "output": "dist"
-    },
-    "files": [
-      "dist/**/*",
-      "electron/**/*",
-      "package.json"
-    ],
-    "mac": {
-      "category": "public.app-category.video",
-      "icon": "build/icon.icns",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64"
-          ]
-        }
-      ]
-    },
-    "asar": true,
-    "asarUnpack": "**/*.{node,dll}"
-  }
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "productName": "EasyPlayer"
 }

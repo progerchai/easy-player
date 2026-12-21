@@ -3,11 +3,18 @@
 echo "🎬 EasyPlayer React - 正在安装依赖..."
 echo ""
 
-# 设置淘宝镜像
-npm config set registry https://registry.npmmirror.com
+cd "$(dirname "$0")" || exit 1
+if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+    source "${NVM_DIR:-$HOME/.nvm}/nvm.sh" --no-use
+    nvm use || exit 1
+fi
+node -e 'const [major, minor] = process.versions.node.split(".").map(Number); process.exit(major > 22 || major === 22 && minor >= 12 ? 0 : 1)' || {
+    echo "请安装 Node.js 22.12.0 或更高版本"
+    exit 1
+}
 
 # 安装依赖
-npm install
+npm ci
 
 if [ $? -ne 0 ]; then
     echo ""

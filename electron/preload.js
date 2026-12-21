@@ -1,6 +1,7 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
+    getPathForFile: (file) => webUtils.getPathForFile(file),
     openFolderDialog: () => ipcRenderer.invoke('open-folder-dialog'),
     openFileDialog: () => ipcRenderer.invoke('open-file-dialog'),
     readFolderVideos: (folderPath) => ipcRenderer.invoke('read-folder-videos', folderPath),

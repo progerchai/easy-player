@@ -187,11 +187,8 @@ $prefix: ep-videoplayer;
 }
 
 // 修复全屏时 Dropdown 菜单显示问题
-:global(.ant-dropdown) {
-  z-index: 9999 !important;
-}
-
-:global(.ant-dropdown-menu) {
+.ant-dropdown,
+.ant-dropdown-menu {
   z-index: 9999 !important;
 }
 

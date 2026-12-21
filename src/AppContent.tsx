@@ -95,7 +95,7 @@ const AppContent: React.FC = () => {
       }
 
       const videoList: VideoItem[] = videoFiles.map((file) => {
-        const localPath = (file as unknown as { path: string }).path;
+        const localPath = window.electronAPI?.getPathForFile(file);
         return {
           name: file.name,
           path: localPath ? toVideoSrc(localPath) : URL.createObjectURL(file),

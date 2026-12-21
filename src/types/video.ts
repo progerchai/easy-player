@@ -27,6 +27,7 @@ export interface FolderItem {
 export type ViewType = 'player' | 'recent' | 'folder' | 'history';
 
 export interface ElectronAPI {
+  getPathForFile: (file: File) => string;
   openFolderDialog: () => Promise<{ canceled: boolean; filePaths: string[] }>;
   openFileDialog: () => Promise<{ canceled: boolean; files: VideoItem[] }>;
   readFolderVideos: (folderPath: string) => Promise<VideoItem[]>;

@@ -18,8 +18,8 @@
 - **框架**: React 18 + TypeScript
 - **UI 库**: Ant Design 5.x
 - **样式**: SCSS
-- **构建工具**: Vite 5.x
-- **桌面应用**: Electron 28.x
+- **构建工具**: Vite 8.x
+- **桌面应用**: Electron 45.x
 - **图标**: Lucide React
 
 ## 📦 安装和运行
@@ -27,7 +27,8 @@
 ### 安装依赖
 
 ```bash
-npm install --legacy-peer-deps
+nvm use  # 如果使用 nvm，首次运行先执行 nvm install
+npm ci
 ```
 
 ### 开发模式
@@ -43,6 +44,8 @@ npm run electron:dev
 ```bash
 npm run electron:build
 ```
+
+在 macOS 上生成 Apple Silicon 版本的应用、DMG 和 ZIP，输出到 `release/`。默认使用本地临时签名，未做 Developer ID 签名和公证。
 
 ## 📝 功能说明
 
@@ -81,15 +84,14 @@ easy-player/
 │   ├── App.tsx           # 根组件
 │   └── main.tsx          # React 入口
 ├── package.json          # 项目配置
-└── vite.config.ts        # Vite 配置
+└── vite.config.mts        # Vite 配置
 ```
 
 ## 🔧 开发指南
 
 ### Node.js 版本要求
 
-- 推荐：Node.js 18+
-- 最低：Node.js 16 (需要 polyfill)
+使用 Node.js 22.12.0 或更高版本。本项目已在 Node.js 22.22.0 上验证。
 
 ### 代码规范
 

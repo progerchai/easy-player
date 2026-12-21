@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, Popconfirm } from 'antd';
 import {
   MonitorPlay,
@@ -6,15 +6,14 @@ import {
   FolderOpen,
   Film,
   Trash2,
-  Minus,
-  Square,
-  X,
   History,
 } from 'lucide-react';
 import type { VideoItem, ViewType, FolderItem } from '@/types/video';
 import './Sidebar.scss';
 
 const prefix = 'ep-sidebar';
+const ROW_HEIGHT = 60; // 56px item plus 4px spacing
+const OVERSCAN = 5;
 
 interface SidebarProps {
   currentView: ViewType;
@@ -102,17 +101,26 @@ const Sidebar: React.FC<SidebarProps> = ({
     };
   }, []);
 
-  const handleMinimize = () => {
-    window.electronAPI?.minimizeWindow();
-  };
+  const listRef = useRef<HTMLDivElement>(null);
+  const [firstRow, setFirstRow] = useState(0);
+  const [visibleRows, setVisibleRows] = useState(0);
+  useLayoutEffect(() => {
+    const list = listRef.current!;
+    const measure = () => setVisibleRows(Math.ceil(list.clientHeight / ROW_HEIGHT) + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
 
-  const handleMaximize = () => {
-    window.electronAPI?.maximizeWindow();
-  };
+  useLayoutEffect(() => {
+    listRef.current!.scrollTop = 0;
+    setFirstRow(0);
+  }, [listData]);
 
-  const handleClose = () => {
-    window.electronAPI?.closeWindow();
-  };
+  const videoList = currentView === 'recent' ? recentPlayed : videos;
+  const start = Math.max(0, firstRow - OVERSCAN);
+  const end = Math.min(videoList.length, firstRow + visibleRows + OVERSCAN);
 
   return (
     <div className={prefix}>
@@ -145,7 +153,11 @@ const Sidebar: React.FC<SidebarProps> = ({
           <span className={`${prefix}-count`}>{listData.length}</span>
         </div>
 
-        <div className={`${prefix}-list`}>
+        <div
+          className={`${prefix}-list`}
+          ref={listRef}
+          onScroll={event => setFirstRow(Math.floor(event.currentTarget.scrollTop / ROW_HEIGHT))}
+        >
           {listData.length === 0 ? (
             <div className={`${prefix}-empty`}>
               {currentView === 'recent' ? (
@@ -158,7 +170,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               <p>{emptyText}</p>
             </div>
           ) : currentView === 'history' ? (
-            listData.map((folder: FolderItem) => (
+            historyFolders.map((folder: FolderItem) => (
               <div
                 key={folder.path}
                 className={`${prefix}-item`}
@@ -176,28 +188,30 @@ const Sidebar: React.FC<SidebarProps> = ({
               </div>
             ))
           ) : (
-            listData.map((video, index) => {
-              const isPlaying = currentVideo?.path === video.path;
-              return (
-                <div
-                  key={`${currentView}-${index}`}
-                  className={`${prefix}-item ${isPlaying ? `${prefix}-item--playing` : ''}`}
-                  onClick={() => onPlayVideo(video)}
-                >
-                  <div className={`${prefix}-item-icon`}>
-                    <Film size={18} />
-                  </div>
-                  <div className={`${prefix}-item-info`}>
-                    <div className={`${prefix}-item-name`}>{video.name}</div>
-                    <div className={`${prefix}-item-meta`}>
-                      {currentView === 'recent'
-                        ? formatDate(video.lastPlayed)
-                        : formatSize(video.size)}
+            <div style={{ height: videoList.length * ROW_HEIGHT, paddingTop: start * ROW_HEIGHT }}>
+              {videoList.slice(start, end).map((video, index) => {
+                const isPlaying = currentVideo?.path === video.path;
+                return (
+                  <div
+                    key={`${currentView}-${start + index}`}
+                    className={`${prefix}-item ${isPlaying ? `${prefix}-item--playing` : ''}`}
+                    onClick={() => onPlayVideo(video)}
+                  >
+                    <div className={`${prefix}-item-icon`}>
+                      <Film size={18} />
+                    </div>
+                    <div className={`${prefix}-item-info`}>
+                      <div className={`${prefix}-item-name`}>{video.name}</div>
+                      <div className={`${prefix}-item-meta`}>
+                        {currentView === 'recent'
+                          ? formatDate(video.lastPlayed)
+                          : formatSize(video.size)}
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </div>
           )}
         </div>
       </div>

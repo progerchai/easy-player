@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { Button, Modal, Slider, Popover } from 'antd';
 import {
   Play,
@@ -96,6 +96,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   useEffect(() => {
     setIsPlaying(false);
+    lastSaveTimeRef.current = 0;
     setCurrentTime(0);
     setDuration(0);
     setBrightness(100);
@@ -156,7 +157,9 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  });
+  }, [currentVideo, isMuted, isFullscreen]);
+
+  useEffect(() => () => clearTimeout(hideControlsTimerRef.current), []);
 
   const resetHideTimer = useCallback(() => {
     setShowControls(true);
@@ -178,7 +181,6 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       setIsPlaying(true);
     } else {
       v.pause();
-      setIsPlaying(true);
       setIsPlaying(false);
     }
   }, []);
@@ -186,12 +188,12 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const handleTimeUpdate = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
-    setCurrentTime(v.currentTime);
+    if (showControls) setCurrentTime(v.currentTime);
 
     if (
       currentVideo?.path &&
       !v.paused &&
-      v.currentTime - lastSaveTimeRef.current >= PROGRESS_SAVE_INTERVAL
+      Math.abs(v.currentTime - lastSaveTimeRef.current) >= PROGRESS_SAVE_INTERVAL
     ) {
       lastSaveTimeRef.current = v.currentTime;
       window.electronAPI?.saveProgress({
@@ -200,7 +202,11 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         duration: v.duration,
       });
     }
-  }, [currentVideo?.path]);
+  }, [currentVideo?.path, showControls]);
+
+  useLayoutEffect(() => {
+    if (showControls && videoRef.current) setCurrentTime(videoRef.current.currentTime);
+  }, [showControls]);
 
   const handleLoadedMetadata = useCallback(async () => {
     const v = videoRef.current;
@@ -208,8 +214,11 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setDuration(v.duration);
 
     if (currentVideo?.path) {
+      const source = v.src;
       const progress = await window.electronAPI?.getProgress(currentVideo.path);
+      if (v !== videoRef.current || source !== v.src) return;
       if (progress?.currentTime && progress.currentTime < v.duration - 5) {
+        lastSaveTimeRef.current = progress.currentTime;
         v.currentTime = progress.currentTime;
       }
     }
@@ -469,10 +478,10 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
               onTimeUpdate={handleTimeUpdate}
               onLoadedMetadata={handleLoadedMetadata}
               onPlay={() => setIsPlaying(true)}
-              onPause={() => setIsPlaying(false)}
+              onPause={() => { setIsPlaying(false); setShowControls(true); }}
               onEnded={handleVideoEnded}
               onClick={togglePlay}
-              style={{ filter: `brightness(${brightness}%)` }}
+              style={{ filter: brightness === 100 ? undefined : `brightness(${brightness}%)` }}
             />
             <div
               className={`${prefix}-video-overlay ${showControls ? `${prefix}-video-overlay--visible` : ''}`}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { message } from 'antd';
 import type { VideoItem, ViewType, FolderItem } from './types/video';
 import Sidebar from './components/Sidebar';
@@ -23,12 +23,12 @@ const AppContent: React.FC = () => {
   const [recentPlayed, setRecentPlayed] = useState<VideoItem[]>([]);
   const [historyFolders, setHistoryFolders] = useState<FolderItem[]>([]);
 
-  // useEffect(() => {
-  //   // 设置 Electron 窗口的可拖拽区域
-  //   if (window.electronAPI?.setDragRegion) {
-  //     window.electronAPI.setDragRegion('.ep-sidebar-header');
-  //   }
-  // }, []);
+  // Ignore late IPC replies after a newer selection or navigation.
+  const selection = useRef(0);
+  const changeView = useCallback((view: ViewType) => {
+    selection.current++;
+    setCurrentView(view);
+  }, []);
 
   useEffect(() => {
     const savedRecent = localStorage.getItem(STORAGE_KEY_RECENT);
@@ -53,7 +53,7 @@ const AppContent: React.FC = () => {
     (video: VideoItem) => {
       const updatedVideo = { ...video, lastPlayed: Date.now() };
       setCurrentVideo(updatedVideo);
-      setCurrentView('player');
+      changeView('player');
 
       const updated = [
         updatedVideo,
@@ -62,7 +62,7 @@ const AppContent: React.FC = () => {
       setRecentPlayed(updated);
       localStorage.setItem(STORAGE_KEY_RECENT, JSON.stringify(updated));
     },
-    [recentPlayed],
+    [recentPlayed, changeView],
   );
 
   const saveHistoryFolder = useCallback((folderPath: string) => {
@@ -116,7 +116,9 @@ const AppContent: React.FC = () => {
       return;
     }
 
+    const request = ++selection.current;
     const result = await api.openFileDialog();
+    if (request !== selection.current) return;
     if (result.canceled || result.files.length === 0) return;
 
     const videoList = result.files.map((v) => ({
@@ -128,51 +130,28 @@ const AppContent: React.FC = () => {
     playVideo(videoList[0]);
   }, [playVideo]);
 
-  const handleOpenFolder = useCallback(async () => {
+  const loadFolder = useCallback(async (folderPath?: string) => {
     const api = window.electronAPI;
     if (!api) {
       message.info('文件夹浏览仅在桌面端可用');
       return;
     }
 
-    const result = await api.openFolderDialog();
-    if (result.canceled || result.filePaths.length === 0) return;
-
-    const folderVideos = await api.readFolderVideos(result.filePaths[0]);
-    if (folderVideos.length === 0) {
-      message.info('该文件夹下没有找到视频文件');
-      return;
-    }
-
-    const videoList = folderVideos.map((v) => ({
-      ...v,
-      path: toVideoSrc(v.path),
-    }));
-
-    setVideos(videoList);
-    setCurrentView('folder');
-    saveHistoryFolder(result.filePaths[0]);
-  }, [saveHistoryFolder]);
-
-  const handleOpenHistoryFolder = useCallback(async (folderPath: string) => {
-    const api = window.electronAPI;
-    if (!api) {
-      message.info('文件夹浏览仅在桌面端可用');
-      return;
+    const request = ++selection.current;
+    if (!folderPath) {
+      const result = await api.openFolderDialog();
+      if (request !== selection.current || result.canceled || !result.filePaths.length) return;
+      folderPath = result.filePaths[0];
     }
 
     const folderVideos = await api.readFolderVideos(folderPath);
-    if (folderVideos.length === 0) {
+    if (request !== selection.current) return;
+    if (!folderVideos.length) {
       message.info('该文件夹下没有找到视频文件');
       return;
     }
 
-    const videoList = folderVideos.map((v) => ({
-      ...v,
-      path: toVideoSrc(v.path),
-    }));
-
-    setVideos(videoList);
+    setVideos(folderVideos.map(video => ({ ...video, path: toVideoSrc(video.path) })));
     setCurrentView('folder');
     saveHistoryFolder(folderPath);
   }, [saveHistoryFolder]);
@@ -194,7 +173,7 @@ const AppContent: React.FC = () => {
     <div className={prefix}>
       <Sidebar
         currentView={currentView}
-        onViewChange={setCurrentView}
+        onViewChange={changeView}
         videos={videos}
         recentPlayed={recentPlayed}
         historyFolders={historyFolders}
@@ -202,8 +181,8 @@ const AppContent: React.FC = () => {
         onPlayVideo={playVideo}
         onClearData={handleClearData}
         onClearHistory={handleClearHistory}
-        onOpenFolder={handleOpenFolder}
-        onOpenHistoryFolder={handleOpenHistoryFolder}
+        onOpenFolder={loadFolder}
+        onOpenHistoryFolder={loadFolder}
       />
       <VideoPlayer
         currentView={currentView}

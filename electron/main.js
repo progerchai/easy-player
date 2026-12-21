@@ -1,6 +1,15 @@
 const { app, BrowserWindow, ipcMain, dialog, protocol } = require('electron');
 const path = require('path');
-const fs = require('fs');
+const fs = require('node:fs/promises');
+const { fileURLToPath } = require('node:url');
+const { extensions, describeFiles, readFolder } = require('./media');
+const { createProgressStore } = require('./progress');
+const progress = createProgressStore(path.join(app.getPath('userData'), 'progress.json'));
+
+app.once('before-quit', (event) => {
+  event.preventDefault();
+  progress.drain().then(() => app.quit());
+});
 
 let mainWindow;
 
@@ -81,7 +90,7 @@ ipcMain.handle('open-file-dialog', async () => {
     filters: [
       {
         name: '视频文件',
-        extensions: ['mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v'],
+        extensions,
       },
     ],
   });
@@ -90,92 +99,46 @@ ipcMain.handle('open-file-dialog', async () => {
     return { canceled: true, files: [] };
   }
 
-  const files = result.filePaths.map((filePath) => {
-    const stats = fs.statSync(filePath);
-    return {
-      name: path.basename(filePath),
-      path: filePath,
-      size: stats.size,
-    };
-  });
-
+  const files = await describeFiles(result.filePaths);
   return { canceled: false, files };
 });
 
 ipcMain.handle('read-folder-videos', async (_event, folderPath) => {
   try {
-    const files = fs.readdirSync(folderPath);
-    const videoExtensions = [
-      '.mp4', '.mkv', '.avi', '.mov', '.wmv', '.flv', '.webm', '.m4v',
-    ];
-
-    const videos = files
-      .filter((file) => {
-        const ext = path.extname(file).toLowerCase();
-        return videoExtensions.includes(ext);
-      })
-      .map((file) => ({
-        name: file,
-        path: path.join(folderPath, file),
-        size: fs.statSync(path.join(folderPath, file)).size,
-      }));
-
-    return videos;
+    return await readFolder(folderPath);
   } catch (error) {
     console.error('读取文件夹失败:', error);
     return [];
   }
 });
 
-ipcMain.handle('save-progress', async (_event, data) => {
-  const progressFile = path.join(app.getPath('userData'), 'progress.json');
-  let progressData = {};
-
+async function reportResult(operation) {
   try {
-    if (fs.existsSync(progressFile)) {
-      const content = fs.readFileSync(progressFile, 'utf8');
-      progressData = JSON.parse(content);
-    }
-  } catch (error) {
-    console.error('读取进度文件失败:', error);
-  }
-
-  progressData[data.videoPath] = {
-    currentTime: data.currentTime,
-    duration: data.duration,
-    lastPlayed: Date.now(),
-  };
-
-  try {
-    fs.writeFileSync(progressFile, JSON.stringify(progressData, null, 2));
+    await operation;
     return { success: true };
   } catch (error) {
-    console.error('保存进度失败:', error);
+    console.error('更新进度失败:', error);
     return { success: false, error: error.message };
   }
-});
+}
 
-ipcMain.handle('get-progress', async (_event, videoPath) => {
-  const progressFile = path.join(app.getPath('userData'), 'progress.json');
-
+ipcMain.handle('save-progress', (_, data) => reportResult(progress.save(data)));
+ipcMain.handle('clear-all-data', () => reportResult(progress.clear()));
+ipcMain.handle('get-progress', async (_, videoPath) => {
   try {
-    if (fs.existsSync(progressFile)) {
-      const content = fs.readFileSync(progressFile, 'utf8');
-      const progressData = JSON.parse(content);
-      return progressData[videoPath] || null;
-    }
+    return await progress.get(videoPath);
   } catch (error) {
     console.error('读取进度失败:', error);
+    return null;
   }
-
-  return null;
 });
 
 ipcMain.handle('get-video-metadata', async (_event, videoPath) => {
   try {
-    const stats = fs.statSync(videoPath);
+    const file = videoPath.startsWith('file://') ? fileURLToPath(videoPath) : videoPath;
+    const stats = await fs.stat(file);
     return {
-      name: path.basename(videoPath),
+      name: path.basename(file),
       size: stats.size,
       created: stats.birthtime,
       modified: stats.mtime,
@@ -183,19 +146,6 @@ ipcMain.handle('get-video-metadata', async (_event, videoPath) => {
   } catch (error) {
     console.error('获取元数据失败:', error);
     return null;
-  }
-});
-
-ipcMain.handle('clear-all-data', async () => {
-  try {
-    const progressFile = path.join(app.getPath('userData'), 'progress.json');
-    if (fs.existsSync(progressFile)) {
-      fs.unlinkSync(progressFile);
-    }
-    return { success: true };
-  } catch (error) {
-    console.error('清除数据失败:', error);
-    return { success: false, error: error.message };
   }
 });
 

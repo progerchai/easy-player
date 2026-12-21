@@ -38,7 +38,9 @@ export interface ElectronAPI {
   getProgress: (videoPath: string) => Promise<VideoProgress | null>;
   getVideoMetadata: (videoPath: string) => Promise<VideoMetadata | null>;
   clearAllData: () => Promise<{ success: boolean; error?: string }>;
-  setDragRegion: (selector: string) => void;
+  minimizeWindow: () => void;
+  maximizeWindow: () => void;
+  closeWindow: () => void;
 }
 
 declare global {
